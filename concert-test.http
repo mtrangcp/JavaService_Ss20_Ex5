@@ -1,0 +1,76 @@
+### 1. Đăng ký tài khoản Fan mới
+POST http://localhost:8080/api/concert/auth/register
+Content-Type: application/json
+
+{
+  "email": "fan_trang@example.com",
+  "password": "passwordKey123",
+  "fullName": "Minh Trang Hà"
+}
+
+###
+
+### 2. Đăng nhập thành công, thu nhận token
+# @name login
+POST http://localhost:8080/api/concert/auth/login
+Content-Type: application/json
+
+{
+  "email": "fan_trang@example.com",
+  "password": "passwordKey123"
+}
+
+### Lưu tự động Access Token nhận được vào môi trường tạm
+@accessToken = {{login.response.body.accessToken}}
+
+
+### 3. Xem danh mục vé đang mở bán (Đảm bảo hạng GA bằng 0 bị ẩn, vé được gom nhóm theo concert)
+GET http://localhost:8080/api/concert/tickets/available
+
+
+### 4. Chốt đơn khi cấu hình OpenFeign đối tác hoạt động bình thường
+### Hệ thống gọi Mock API thành công -> BookingOrder lưu trạng thái SUCCESS kèm link ảnh QR
+POST http://localhost:8080/api/concert/bookings/checkout
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "ticketCategoryId": 1, "quantity": 1 },
+    { "ticketCategoryId": 2, "quantity": 2 }
+  ]
+}
+
+
+### [TÌNH HUỐNG LỖI MOCK API]: Hãy vào file application.yml sửa đổi URL của feign thành địa chỉ sai:
+### Ví dụ: url: https://dia-chi-ao-hu-cau.io/api
+### Sau đó gọi lại Request Checkout dưới đây để kiểm thử:
+### Kỳ vọng: Try-catch bắt được lỗi, đơn hàng lưu thành công vào DB với trạng thái PENDING_QR và qrCodeUrl = null
+
+POST http://localhost:8080/api/concert/bookings/checkout
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "ticketCategoryId": 1, "quantity": 1 }
+  ]
+}
+
+
+### 5. Thực hiện Đăng xuất hệ thống (Thu hồi Token)
+POST http://localhost:8080/api/concert/auth/logout
+Authorization: Bearer {{accessToken}}
+
+
+### 6. Gọi lại API bằng Token cũ đã bị hủy bỏ đăng xuất
+### Kỳ vọng kết quả trả về từ bộ lọc Filter: Mã trạng thái lỗi 401 Unauthorized
+GET http://localhost:8080/api/concert/bookings/checkout
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "ticketCategoryId": 1, "quantity": 1 }
+  ]
+}
